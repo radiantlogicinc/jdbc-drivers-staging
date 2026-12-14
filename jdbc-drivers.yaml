@@ -30,7 +30,7 @@ drivers:
     name: IBM Informix JDBC Driver
     # The JAR names IfxDriver (jdbc:informix-sqli://) and then InformixDriver (jdbc:informix://).
     # FID lists the file under the second, and neither class accepts the other's URL form.
-    driverClass: com.informix.jdbc.InformixDriver
+    driverClass: com.informix.jdbc.IfxDriver
     urlPattern: jdbc:informix://[hostname]:[port]/[dbname]
     license:
       name: IBM International License Agreement for Non-Warranted Programs
@@ -41,18 +41,6 @@ drivers:
     dependencies:
       - {groupId: org.mongodb, artifactId: bson, version: 3.8.0,
          sha256: d30b5aeba3ae9b7c68c8a6103b41918c5f7318972007b9b92033ee861762d87e}
-
-  - id: teradata
-    name: Teradata JDBC Driver
-    driverClass: com.teradata.jdbc.TeraDriver
-    urlPattern: jdbc:teradata://[hostname]/DATABASE=[dbname],DBS_PORT=[port]
-    license:
-      name: Teradata Generic Download License
-      url: https://downloads.teradata.com/download/license/generic-download-license
-      vendor: true
-    driver: {groupId: com.teradata.jdbc, artifactId: terajdbc, version: 20.00.00.63,
-             sha256: 156f0634c0cbf4020a346ccdbd8cd54891a86e3a766282dfc840b4a55ab70bde}
-    dependencies: []
 
   - id: snowflake
     name: Snowflake JDBC Driver
@@ -90,5 +78,5 @@ drivers:
       url: https://github.com/databricks/databricks-jdbc/blob/main/LICENSE
       vendor: false
     driver: {groupId: com.databricks, artifactId: databricks-jdbc, version: 3.4.6,
-             sha256: e9a4c0735804d7d5440232198659ddd7a177f898634d128d9cbdac694a9f8de7}
+             sha256: e9a4c0735804d7d5440232198659ddd7a177f898634d128d9cbdac694a9f8de8}
     dependencies: []
