@@ -1,0 +1,114 @@
+name: Publish to jdbc-drivers
+
+# Publishes jdbc-drivers.yaml, signed, to radiantlogicinc/jdbc-drivers, where the product reads it.
+# Runs when main changes (that is, when a reviewed pull request merges), or by hand from the Actions
+# tab, where "dry run" checks and signs but pushes nothing.
+#
+# Only these files are published, copied by name, so nothing else in this repo can leak:
+#   jdbc-drivers.yaml               the list, byte for byte as merged here
+#   jdbc-drivers.yaml.sig           base64 Ed25519 signature of those exact bytes
+#   jdbc-drivers-signing.pub.pem    the public key that verifies it (the product ships its own copy)
+#   readme.md                       from public/readme.md
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   JDBC_DRIVERS_SIGNING_KEY  Ed25519 private key, PEM. Its public half must equal
+#                             keys/jdbc-drivers-signing.pub.pem, or the job stops.
+#   JDBC_DRIVERS_DEPLOY_KEY   SSH private key of a deploy key with write access on
+#                             radiantlogicinc/jdbc-drivers only.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Check and sign, show what would change, push nothing."
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-jdbc-drivers
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      TARGET_REPO: radiantlogicinc/jdbc-drivers
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: source
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.TARGET_REPO }}
+          ssh-key: ${{ secrets.JDBC_DRIVERS_DEPLOY_KEY }}
+          path: published
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install the checker's libraries
+        run: pip install -r source/tools/requirements.txt
+
+      - name: Check the list against the published one
+        run: |
+          set -euo pipefail
+          ARGS=(source/jdbc-drivers.yaml)
+          [ -f published/jdbc-drivers.yaml ] && ARGS+=(--previous published/jdbc-drivers.yaml)
+          python -I source/tools/validate.py "${ARGS[@]}"
+
+      - name: Sign
+        env:
+          SIGNING_KEY: ${{ secrets.JDBC_DRIVERS_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          KEY="${RUNNER_TEMP}/signing.pem"
+          printf '%s\n' "${SIGNING_KEY}" > "${KEY}"
+          openssl pkey -in "${KEY}" -pubout -out "${RUNNER_TEMP}/derived.pub.pem"
+          if ! cmp -s "${RUNNER_TEMP}/derived.pub.pem" source/keys/jdbc-drivers-signing.pub.pem; then
+            echo "::error::The signing key secret does not match keys/jdbc-drivers-signing.pub.pem."
+            rm -f "${KEY}"; exit 1
+          fi
+          openssl pkeyutl -sign -inkey "${KEY}" -rawin -in source/jdbc-drivers.yaml -out "${RUNNER_TEMP}/sig.bin"
+          rm -f "${KEY}"
+          openssl pkeyutl -verify -pubin -inkey source/keys/jdbc-drivers-signing.pub.pem -rawin \
+            -in source/jdbc-drivers.yaml -sigfile "${RUNNER_TEMP}/sig.bin"
+          base64 -w0 "${RUNNER_TEMP}/sig.bin" > "${RUNNER_TEMP}/jdbc-drivers.yaml.sig"
+
+      - name: Copy the published files
+        id: diff
+        working-directory: published
+        run: |
+          set -euo pipefail
+          cp ../source/jdbc-drivers.yaml jdbc-drivers.yaml
+          cp "${RUNNER_TEMP}/jdbc-drivers.yaml.sig" jdbc-drivers.yaml.sig
+          cp ../source/keys/jdbc-drivers-signing.pub.pem jdbc-drivers-signing.pub.pem
+          cp ../source/public/readme.md readme.md
+          git add -A
+          # Ed25519 signatures are deterministic, so an unchanged list gives an unchanged signature.
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"; echo "Nothing to publish: jdbc-drivers already matches."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"; git diff --cached --stat
+          fi
+
+      - name: Push
+        if: steps.diff.outputs.changed == 'true' && !inputs.dry_run
+        working-directory: published
+        env:
+          SOURCE: ${{ github.repository }}@${{ github.sha }}
+        run: |
+          set -euo pipefail
+          SERIAL="$(python -c 'import yaml;print(yaml.safe_load(open("jdbc-drivers.yaml"))["serial"])')"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Publish JDBC driver list, serial ${SERIAL}" -m "Source: ${SOURCE}"
+          git push origin HEAD:main
