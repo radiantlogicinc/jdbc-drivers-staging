@@ -42,11 +42,22 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: source
-      - uses: actions/checkout@v4
-        with:
-          repository: ${{ env.TARGET_REPO }}
-          ssh-key: ${{ secrets.JDBC_DRIVERS_DEPLOY_KEY }}
-          path: published
+      - name: Clone jdbc-drivers with the deploy key
+        # Plain git rather than actions/checkout, which cannot check out a repository with no commits
+        # (the very first publish). GitHub's published SSH host key is pinned.
+        env:
+          DEPLOY_KEY: ${{ secrets.JDBC_DRIVERS_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "${RUNNER_TEMP}/ssh"
+          printf '%s\n' "${DEPLOY_KEY}" > "${RUNNER_TEMP}/ssh/deploy"
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "${RUNNER_TEMP}/ssh/known_hosts"
+          SSH="ssh -i ${RUNNER_TEMP}/ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=${RUNNER_TEMP}/ssh/known_hosts"
+          GIT_SSH_COMMAND="${SSH}" git clone "git@github.com:${TARGET_REPO}.git" published
+          git -C published config core.sshCommand "${SSH}"
+          # An empty repository has no branch yet; start main.
+          git -C published rev-parse --verify -q HEAD >/dev/null || git -C published checkout -q -b main
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -112,3 +123,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Publish JDBC driver list, serial ${SERIAL}" -m "Source: ${SOURCE}"
           git push origin HEAD:main
+
+      - name: Remove the deploy key from the runner
+        if: always()
+        run: rm -rf "${RUNNER_TEMP}/ssh"
