@@ -12,7 +12,7 @@
 # serial goes up by one with every change. The product refuses a list older than the one it holds.
 # Never delete a driver that has been published: set status: withdrawn instead.
 schemaVersion: "1.0"
-serial: 1
+serial: 2
 drivers:
   - id: db2
     name: IBM Db2 JDBC Driver
@@ -43,6 +43,7 @@ drivers:
          sha256: d30b5aeba3ae9b7c68c8a6103b41918c5f7318972007b9b92033ee861762d87e}
 
   - id: teradata
+    status: active
     name: Teradata JDBC Driver
     driverClass: com.teradata.jdbc.TeraDriver
     urlPattern: jdbc:teradata://[hostname]/DATABASE=[dbname],DBS_PORT=[port]
