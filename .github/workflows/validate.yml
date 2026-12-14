@@ -29,6 +29,8 @@ jobs:
           java-version: "21"
       - name: Install the checker's libraries
         run: pip install -r tools/requirements.txt
+      - name: Check YAML style
+        run: yamllint -s jdbc-drivers.yaml
       - name: Keep downloaded JARs between runs
         uses: actions/cache@v4
         with:

@@ -1,0 +1,12 @@
+# Style for jdbc-drivers.yaml and the workflows: block style only, no { } or [ ] with content.
+extends: default
+rules:
+  document-start: disable
+  line-length:
+    max: 120
+  braces:
+    forbid: true
+  brackets:
+    forbid: non-empty
+  truthy:
+    check-keys: false
