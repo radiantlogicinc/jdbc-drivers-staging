@@ -5,7 +5,7 @@
 # checksums, the driver class and the dependencies read from the files themselves.
 
 schemaVersion: "1.0"
-serial: 3
+serial: 4
 
 drivers:
   - id: db2
@@ -61,8 +61,26 @@ drivers:
   - id: teradata
     name: Teradata JDBC Driver
     releases:
-      - version: "20.00.00.63"
+      - version: "20.00.00.65"
         status: active
+        minimumVersions:
+          iddm: "9.2.0"
+        incompatibleVersions:
+          iddm: []
+        driverClass: com.teradata.jdbc.TeraDriver
+        urlPattern: "jdbc:teradata://[hostname]/DATABASE=[dbname],DBS_PORT=[port]"
+        license:
+          name: Teradata Generic Download License
+          url: https://downloads.teradata.com/download/license/generic-download-license
+          vendor: true
+        driver:
+          groupId: com.teradata.jdbc
+          artifactId: terajdbc
+          version: "20.00.00.65"
+          sha256: "6621b83b46497a47b41ac3acb4cff07703cffae176e87ddf6274b52ce1798bf2"
+        dependencies: []
+      - version: "20.00.00.63"
+        status: deprecated
         minimumVersions:
           iddm: "9.2.0"
         incompatibleVersions:
@@ -83,8 +101,26 @@ drivers:
   - id: snowflake
     name: Snowflake JDBC Driver
     releases:
-      - version: "4.4.1"
+      - version: "4.4.2"
         status: active
+        minimumVersions:
+          iddm: "9.2.0"
+        incompatibleVersions:
+          iddm: []
+        driverClass: net.snowflake.client.api.driver.SnowflakeDriver
+        urlPattern: "jdbc:snowflake://[account].snowflakecomputing.com/?db=[dbname]&warehouse=[warehouse]"
+        license:
+          name: Apache License, Version 2.0
+          url: https://www.apache.org/licenses/LICENSE-2.0.txt
+          vendor: false
+        driver:
+          groupId: net.snowflake
+          artifactId: snowflake-jdbc
+          version: "4.4.2"
+          sha256: "8dcc192a7d5452f29c49a21d2f4e347ec3591fb138345ce9a00f15cafb67d2f8"
+        dependencies: []
+      - version: "4.4.1"
+        status: deprecated
         minimumVersions:
           iddm: "9.2.0"
         incompatibleVersions:
@@ -131,8 +167,26 @@ drivers:
   - id: databricks
     name: Databricks JDBC Driver
     releases:
-      - version: "3.4.6"
+      - version: "3.5.0"
         status: active
+        minimumVersions:
+          iddm: "9.2.0"
+        incompatibleVersions:
+          iddm: []
+        driverClass: com.databricks.client.jdbc.Driver
+        urlPattern: "jdbc:databricks://[hostname]:443;httpPath=[httppath]"
+        license:
+          name: Apache License, Version 2.0
+          url: https://github.com/databricks/databricks-jdbc/blob/main/LICENSE
+          vendor: false
+        driver:
+          groupId: com.databricks
+          artifactId: databricks-jdbc
+          version: "3.5.0"
+          sha256: "b64a1e33d7089c83bae3201ef53fb5315f48e809c63743fa3d2d0a750c7ef6ea"
+        dependencies: []
+      - version: "3.4.6"
+        status: deprecated
         minimumVersions:
           iddm: "9.2.0"
         incompatibleVersions:
