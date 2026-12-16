@@ -5,6 +5,8 @@ name: Change a driver
 # adds, deprecates or withdraws one driver. Nothing changes until a person merges the pull request.
 
 on:
+  push:
+    branches: [V9-1218-standards-and-automation]
   schedule:
     - cron: "0 6 * * 1"
   workflow_dispatch:
