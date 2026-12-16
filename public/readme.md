@@ -1,22 +1,20 @@
 # JDBC drivers
 
-The list of JDBC drivers RadiantOne IDDM can download and install by itself. It is published here
-from a private staging repository after review. Don't edit this repository by hand: every change is
-overwritten by the next publish.
+`manifest.yaml` lists the JDBC drivers that RadiantOne IDDM can download and install by itself. It is published from a
+private repository after review, so changes made here are overwritten.
 
 | File | What it is |
-|---|---|
-| `jdbc-drivers.yaml` | The list. Each file is pinned by Maven coordinates and SHA-256. |
-| `jdbc-drivers.yaml.sig` | Base64 Ed25519 signature of the exact bytes of `jdbc-drivers.yaml`. |
-| `jdbc-drivers-signing.pub.pem` | The public key that verifies the signature. |
+| --- | --- |
+| `manifest.yaml` | The drivers, each file pinned by Maven coordinates and SHA-256 |
+| `manifest.yaml.sig` | Base64 Ed25519 signature of `manifest.yaml` |
+| `jdbc-drivers-signing.pub.pem` | The public key that verifies the signature |
 
-The product trusts the list only if the signature verifies with the public key it ships with, and
-only if its `serial` is not lower than the list it already has. Otherwise it keeps the list it has.
-
-Verify by hand:
+To verify the manifest yourself:
 
 ```bash
-base64 -d jdbc-drivers.yaml.sig > sig.bin
-openssl pkeyutl -verify -pubin -inkey jdbc-drivers-signing.pub.pem -rawin \
-  -in jdbc-drivers.yaml -sigfile sig.bin
+openssl base64 -d -A -in manifest.yaml.sig -out manifest.sig
+openssl pkeyutl -verify -pubin -inkey jdbc-drivers-signing.pub.pem -rawin -in manifest.yaml -sigfile manifest.sig
 ```
+
+The drivers belong to their vendors and are downloaded from Maven Central under their own licenses, which the manifest
+names. The contents of this repository are released under the Apache License 2.0.

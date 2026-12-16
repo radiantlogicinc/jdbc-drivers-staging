@@ -1,0 +1,151 @@
+# JDBC driver manifest: the drivers RadiantOne IDDM can download and install by itself.
+# It follows the Connector Marketplace manifest standard. readme.md explains the fields and the rules.
+#
+# Don't edit releases by hand: ./drivers add, update, deprecate and withdraw write them, with the
+# checksums, the driver class and the dependencies read from the files themselves.
+
+schemaVersion: "1.0"
+serial: 3
+
+drivers:
+  - id: db2
+    name: IBM Db2 JDBC Driver
+    releases:
+      - version: "12.1.5.0"
+        status: active
+        minimumVersions:
+          iddm: "9.2.0"
+        incompatibleVersions:
+          iddm: []
+        driverClass: com.ibm.db2.jcc.DB2Driver
+        urlPattern: "jdbc:db2://[hostname][:port]/[dbname]"
+        license:
+          name: IBM International Program License Agreement
+          url: https://www.ibm.com/support/customer/csol/terms/?ref=L-HJHH-A2W6TH-01-06-2026-zz-en
+          vendor: true
+        driver:
+          groupId: com.ibm.db2
+          artifactId: jcc
+          version: "12.1.5.0"
+          sha256: "04150111a29370247d162c3f05b8e938bf1314f19a63ad9a5302d88dd478e8e8"
+        dependencies: []
+
+  - id: informix
+    name: IBM Informix JDBC Driver
+    releases:
+      - version: "15.0.1.4"
+        status: active
+        minimumVersions:
+          iddm: "9.2.0"
+        incompatibleVersions:
+          iddm: []
+        # The JAR names IfxDriver (jdbc:informix-sqli://) and then InformixDriver (jdbc:informix://).
+        # FID lists the file under the second, and neither class accepts the other's URL form.
+        driverClass: com.informix.jdbc.InformixDriver
+        urlPattern: "jdbc:informix://[hostname]:[port]/[dbname]"
+        license:
+          name: IBM International License Agreement for Non-Warranted Programs
+          url: https://www.ibm.com/support/customer/csol/terms/?ref=L-XVZN-KDNPLE-01-11-2024-zz-en
+          vendor: true
+        driver:
+          groupId: com.ibm.informix
+          artifactId: jdbc
+          version: "15.0.1.4"
+          sha256: "152fe3380e414261266d7bde6bacae348c94b6db0cf16f969d1094368449cec7"
+        dependencies:
+          - groupId: org.mongodb
+            artifactId: bson
+            version: "3.8.0"
+            sha256: "d30b5aeba3ae9b7c68c8a6103b41918c5f7318972007b9b92033ee861762d87e"
+
+  - id: teradata
+    name: Teradata JDBC Driver
+    releases:
+      - version: "20.00.00.63"
+        status: active
+        minimumVersions:
+          iddm: "9.2.0"
+        incompatibleVersions:
+          iddm: []
+        driverClass: com.teradata.jdbc.TeraDriver
+        urlPattern: "jdbc:teradata://[hostname]/DATABASE=[dbname],DBS_PORT=[port]"
+        license:
+          name: Teradata Generic Download License
+          url: https://downloads.teradata.com/download/license/generic-download-license
+          vendor: true
+        driver:
+          groupId: com.teradata.jdbc
+          artifactId: terajdbc
+          version: "20.00.00.63"
+          sha256: "156f0634c0cbf4020a346ccdbd8cd54891a86e3a766282dfc840b4a55ab70bde"
+        dependencies: []
+
+  - id: snowflake
+    name: Snowflake JDBC Driver
+    releases:
+      - version: "4.4.1"
+        status: active
+        minimumVersions:
+          iddm: "9.2.0"
+        incompatibleVersions:
+          iddm: []
+        driverClass: net.snowflake.client.api.driver.SnowflakeDriver
+        urlPattern: "jdbc:snowflake://[account].snowflakecomputing.com/?db=[dbname]&warehouse=[warehouse]"
+        license:
+          name: Apache License, Version 2.0
+          url: https://www.apache.org/licenses/LICENSE-2.0.txt
+          vendor: false
+        driver:
+          groupId: net.snowflake
+          artifactId: snowflake-jdbc
+          version: "4.4.1"
+          sha256: "cb225d78ac10336669797dfef8588cffb7e3dae689f14120935831b1f6ba2709"
+        dependencies: []
+
+  - id: mysql
+    name: MySQL Connector/J
+    releases:
+      - version: "26.10.0"
+        status: active
+        minimumVersions:
+          iddm: "9.2.0"
+        incompatibleVersions:
+          iddm: []
+        driverClass: com.mysql.cj.jdbc.Driver
+        urlPattern: "jdbc:mysql://[hostname][:port]/[dbname]"
+        license:
+          name: GNU General Public License v2 with the Universal FOSS Exception v1.0
+          url: https://oss.oracle.com/licenses/universal-foss-exception/
+          vendor: false
+        driver:
+          groupId: com.mysql
+          artifactId: mysql-connector-j
+          version: "26.10.0"
+          sha256: "cef70caf532833c9ab8f41f74773ce22c08bf503fad215c9c2ee1e9db87e759e"
+        dependencies:
+          - groupId: com.google.protobuf
+            artifactId: protobuf-java
+            version: "4.36.1"
+            sha256: "26434a93561a1a44bf7157b2630fa73a5b4d8df20e94df167bc03fcd14abd7e4"
+
+  - id: databricks
+    name: Databricks JDBC Driver
+    releases:
+      - version: "3.4.6"
+        status: active
+        minimumVersions:
+          iddm: "9.2.0"
+        incompatibleVersions:
+          iddm: []
+        driverClass: com.databricks.client.jdbc.Driver
+        urlPattern: "jdbc:databricks://[hostname]:443;httpPath=[httppath]"
+        license:
+          name: Apache License, Version 2.0
+          url: https://github.com/databricks/databricks-jdbc/blob/main/LICENSE
+          vendor: false
+        driver:
+          groupId: com.databricks
+          artifactId: databricks-jdbc
+          version: "3.4.6"
+          sha256: "e9a4c0735804d7d5440232198659ddd7a177f898634d128d9cbdac694a9f8de7"
+        dependencies: []
