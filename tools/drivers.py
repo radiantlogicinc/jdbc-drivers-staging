@@ -22,6 +22,8 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
+import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
@@ -74,6 +76,31 @@ def newest_active(driver):
 
 # ---- Maven repository ----
 
+# Maven Central answers 429 when a CI runner's shared address asks too often; 5xx and dropped
+# connections happen too. Each request is tried this many times, waiting longer each time.
+ATTEMPTS, FIRST_WAIT, LONGEST_WAIT = 6, 5, 60
+
+
+def open_url(url):
+    """urlopen with retries on 429, 5xx and network errors. Honors Retry-After, up to LONGEST_WAIT."""
+    request = urllib.request.Request(url, headers={"User-Agent": "jdbc-drivers"})
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            return urllib.request.urlopen(request, timeout=300)
+        except urllib.error.HTTPError as e:
+            if attempt == ATTEMPTS or not (e.code == 429 or e.code >= 500):
+                raise
+            asked = e.headers.get("Retry-After", "")
+            wait = int(asked) if asked.isdigit() else FIRST_WAIT * 2 ** (attempt - 1)
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
+            if attempt == ATTEMPTS:
+                raise
+            wait = FIRST_WAIT * 2 ** (attempt - 1)
+        wait = min(wait, LONGEST_WAIT)
+        print("  ...  %s did not answer; trying again in %ds" % (url, wait), file=sys.stderr)
+        time.sleep(wait)
+
+
 class Repository:
     def __init__(self, url=CENTRAL, cache=None):
         self.url = url.rstrip("/")
@@ -81,9 +108,8 @@ class Repository:
         os.makedirs(self.cache, exist_ok=True)
 
     def read(self, path):
-        request = urllib.request.Request(self.url + "/" + path, headers={"User-Agent": "jdbc-drivers"})
         try:
-            with urllib.request.urlopen(request, timeout=300) as response:
+            with open_url(self.url + "/" + path) as response:
                 return response.read()
         except OSError as e:
             raise Problem("could not read %s/%s (%s)" % (self.url, path, e))
@@ -101,8 +127,7 @@ class Repository:
         url = self.url + "/" + self.path(m)
         try:
             if not os.path.exists(target):
-                request = urllib.request.Request(url, headers={"User-Agent": "jdbc-drivers"})
-                with urllib.request.urlopen(request, timeout=300) as r, open(target + ".part", "wb") as out:
+                with open_url(url) as r, open(target + ".part", "wb") as out:
                     while chunk := r.read(1 << 20):
                         out.write(chunk)
                 os.replace(target + ".part", target)

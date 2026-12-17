@@ -152,3 +152,34 @@ def test_saving_keeps_comments_and_raises_the_serial(tmp_path):
     drivers.change(str(path), None, lambda d: drivers.set_status(d, d["drivers"][0]["id"], r["version"], "withdrawn"))
     assert path.read_text() == text.replace("serial: %d" % data["serial"], "serial: %d" % (data["serial"] + 1)) \
         .replace(was, "status: withdrawn", 1)
+
+
+def test_downloads_retry_after_too_many_requests(monkeypatch):
+    import io
+    import urllib.error
+    calls, waits = [], []
+
+    def fake_urlopen(request, timeout):
+        calls.append(request.full_url)
+        if len(calls) < 3:
+            raise urllib.error.HTTPError(request.full_url, 429, "Too Many Requests", {"Retry-After": "2"}, None)
+        return io.BytesIO(b"ok")
+
+    monkeypatch.setattr(drivers.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(drivers.time, "sleep", waits.append)
+    assert drivers.open_url("https://repo.example/x").read() == b"ok"
+    assert len(calls) == 3 and waits == [2, 2]
+
+
+def test_a_missing_file_is_not_retried(monkeypatch):
+    import urllib.error
+    calls = []
+
+    def fake_urlopen(request, timeout):
+        calls.append(1)
+        raise urllib.error.HTTPError(request.full_url, 404, "Not Found", {}, None)
+
+    monkeypatch.setattr(drivers.urllib.request, "urlopen", fake_urlopen)
+    with pytest.raises(urllib.error.HTTPError):
+        drivers.open_url("https://repo.example/x")
+    assert calls == [1]

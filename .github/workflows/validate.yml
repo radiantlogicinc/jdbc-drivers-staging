@@ -35,6 +35,12 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: actions/cache@v4
+        # Downloaded JARs, which never change for a version; every one is checked against its SHA-1 again.
+        with:
+          path: ~/.cache/jdbc-drivers
+          key: jdbc-drivers-${{ hashFiles('manifest.yaml', 'source/manifest.yaml') }}
+          restore-keys: jdbc-drivers-
+      - uses: actions/cache@v4
         with:
           path: ~/.cache/jdbc-drivers
           key: jars-${{ hashFiles('manifest.yaml') }}
