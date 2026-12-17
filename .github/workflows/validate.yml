@@ -56,6 +56,7 @@ jobs:
             ARGS=(--previous "${RUNNER_TEMP}/previous.yaml")
           fi
           ./drivers check "${ARGS[@]}"
+      # Posted as "check", the same name as this job, so the rule on main that requires "check" accepts either.
       - name: Show the result on the pull request
         if: always() && github.event_name == 'workflow_dispatch'
         env:
@@ -64,4 +65,4 @@ jobs:
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           gh api "repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" --silent \
-            -f state="${STATE}" -f context="Check the manifest" -f target_url="${RUN}"
+            -f state="${STATE}" -f context="check" -f target_url="${RUN}"
