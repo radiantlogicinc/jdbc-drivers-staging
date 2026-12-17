@@ -16,6 +16,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -131,6 +132,8 @@ class Repository:
                         "<artifactId>x</artifactId><version>1</version><dependencies><dependency>"
                         "<groupId>%(groupId)s</groupId><artifactId>%(artifactId)s</artifactId>"
                         "<version>%(version)s</version></dependency></dependencies></project>" % m)
+            if not shutil.which("mvn"):
+                raise Problem("Maven (mvn) is not on the PATH; install it or add it to the PATH and try again")
             run = subprocess.run(
                 ["mvn", "-B", "-q", "-f", pom, "org.apache.maven.plugins:maven-dependency-plugin:3.8.1:list",
                  "-DincludeScope=runtime", "-DoutputFile=" + out], capture_output=True, text=True)
@@ -140,6 +143,19 @@ class Repository:
                 found = re.findall(r"^\s+([\w.-]+):([\w.-]+):jar:([\w.-]+):(?:compile|runtime)", f.read(), re.M)
         return [dict(groupId=g, artifactId=a, version=v) for g, a, v in found
                 if (g, a) != (m["groupId"], m["artifactId"])]
+
+
+_java_major = None
+
+
+def java_major():
+    """The major version of the java on the PATH, read once."""
+    global _java_major
+    if _java_major is None:
+        out = subprocess.run(["java", "-version"], capture_output=True, text=True).stderr
+        found = re.search(r'version "(?:1\.)?(\d+)', out)
+        _java_major = int(found.group(1)) if found else 0
+    return _java_major
 
 
 def coordinates(m):
@@ -177,6 +193,10 @@ def sample_url(pattern):
 
 def accepts(driver_class, jars, url):
     """Loads the driver with its dependencies and asks it whether it accepts the URL."""
+    if not shutil.which("java"):
+        raise Problem("Java (java) is not on the PATH; install Java 21 or add it to the PATH and try again")
+    if java_major() < 21:
+        raise Problem("the java on the PATH is Java %d; the checks need Java 21, the Java FID runs on" % java_major())
     run = subprocess.run(["java", "-cp", os.pathsep.join(jars), os.path.join(HERE, "Accepts.java"),
                           driver_class, url], capture_output=True, text=True, timeout=120)
     if any(line.startswith("accepts ") and line.endswith(" true") for line in run.stdout.splitlines()):

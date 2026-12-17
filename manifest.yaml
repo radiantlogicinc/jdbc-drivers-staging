@@ -5,7 +5,7 @@
 # checksums, the driver class and the dependencies read from the files themselves.
 
 schemaVersion: "1.0"
-serial: 3
+serial: 4
 
 drivers:
   - id: db2
@@ -29,34 +29,6 @@ drivers:
           version: "12.1.5.0"
           sha256: "04150111a29370247d162c3f05b8e938bf1314f19a63ad9a5302d88dd478e8e8"
         dependencies: []
-
-  - id: informix
-    name: IBM Informix JDBC Driver
-    releases:
-      - version: "15.0.1.4"
-        status: active
-        minimumVersions:
-          iddm: "9.2.0"
-        incompatibleVersions:
-          iddm: []
-        # The JAR names IfxDriver (jdbc:informix-sqli://) and then InformixDriver (jdbc:informix://).
-        # FID lists the file under the second, and neither class accepts the other's URL form.
-        driverClass: com.informix.jdbc.InformixDriver
-        urlPattern: "jdbc:informix://[hostname]:[port]/[dbname]"
-        license:
-          name: IBM International License Agreement for Non-Warranted Programs
-          url: https://www.ibm.com/support/customer/csol/terms/?ref=L-XVZN-KDNPLE-01-11-2024-zz-en
-          vendor: true
-        driver:
-          groupId: com.ibm.informix
-          artifactId: jdbc
-          version: "15.0.1.4"
-          sha256: "152fe3380e414261266d7bde6bacae348c94b6db0cf16f969d1094368449cec7"
-        dependencies:
-          - groupId: org.mongodb
-            artifactId: bson
-            version: "3.8.0"
-            sha256: "d30b5aeba3ae9b7c68c8a6103b41918c5f7318972007b9b92033ee861762d87e"
 
   - id: teradata
     name: Teradata JDBC Driver
@@ -131,8 +103,26 @@ drivers:
   - id: databricks
     name: Databricks JDBC Driver
     releases:
-      - version: "3.4.6"
+      - version: "3.5.0"
         status: active
+        minimumVersions:
+          iddm: "9.2.0"
+        incompatibleVersions:
+          iddm: []
+        driverClass: com.databricks.client.jdbc.Driver
+        urlPattern: "jdbc:databricks://[hostname]:443;httpPath=[httppath]"
+        license:
+          name: Apache License, Version 2.0
+          url: https://github.com/databricks/databricks-jdbc/blob/main/LICENSE
+          vendor: false
+        driver:
+          groupId: com.databricks
+          artifactId: databricks-jdbc
+          version: "3.5.0"
+          sha256: "b64a1e33d7089c83bae3201ef53fb5315f48e809c63743fa3d2d0a750c7ef6ea"
+        dependencies: []
+      - version: "3.4.6"
+        status: deprecated
         minimumVersions:
           iddm: "9.2.0"
         incompatibleVersions:
