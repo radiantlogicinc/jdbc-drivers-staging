@@ -1,19 +1,24 @@
 name: Publish to jdbc-drivers
 
-# When a change to the published files merges, opens or refreshes one pull request on
-# radiantlogicinc/jdbc-drivers with the signed manifest. Merging that pull request is the release.
-# tools/publish.sh lists the files that get published.
+# The release. Every merge to main that changes a published file checks the manifest against the
+# published one, signs it, pushes it to radiantlogicinc/jdbc-drivers and tags it serial-N there.
+# The review happens once, on the pull request here; nothing is reviewed twice.
+# tools/publish.sh lists the files that get published, so nothing else in this repository can leak.
 #
 # Repository secrets:
-#   JDBC_DRIVERS_SIGNING_KEY      Ed25519 private key whose public half is in keys/.
-#   JDBC_DRIVERS_APP_CLIENT_ID    GitHub App installed on jdbc-drivers only, with read and write
-#   JDBC_DRIVERS_APP_PRIVATE_KEY  access to Contents and Pull requests, as connector-marketplace has.
+#   JDBC_DRIVERS_SIGNING_KEY  Ed25519 private key whose public half is keys/jdbc-drivers-signing.pub.pem.
+#   JDBC_DRIVERS_DEPLOY_KEY   SSH deploy key with write access to jdbc-drivers, and to nothing else.
 
 on:
   push:
     branches: [main]
     paths: [manifest.yaml, LICENSE, "public/**", "keys/**"]
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Check and sign, show what would change, push nothing."
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -27,24 +32,24 @@ jobs:
     runs-on: ubuntu-latest
     env:
       TARGET: radiantlogicinc/jdbc-drivers
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
     steps:
       - uses: actions/checkout@v4
         with:
           path: source
-      - uses: actions/create-github-app-token@v3
-        id: app
-        with:
-          client-id: ${{ secrets.JDBC_DRIVERS_APP_CLIENT_ID }}
-          private-key: ${{ secrets.JDBC_DRIVERS_APP_PRIVATE_KEY }}
-          owner: radiantlogicinc
-          repositories: jdbc-drivers
-          permission-contents: write
-          permission-pull-requests: write
-      - uses: actions/checkout@v4
-        with:
-          repository: ${{ env.TARGET }}
-          token: ${{ steps.app.outputs.token }}
-          path: published
+      - name: Clone jdbc-drivers with the deploy key
+        env:
+          DEPLOY_KEY: ${{ secrets.JDBC_DRIVERS_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "${RUNNER_TEMP}/ssh"
+          printf '%s\n' "${DEPLOY_KEY}" > "${RUNNER_TEMP}/ssh/deploy"
+          # GitHub's published SSH host key, pinned.
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "${RUNNER_TEMP}/ssh/known_hosts"
+          SSH="ssh -i ${RUNNER_TEMP}/ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=${RUNNER_TEMP}/ssh/known_hosts"
+          GIT_SSH_COMMAND="${SSH}" git clone -q "git@github.com:${TARGET}.git" published
+          git -C published config core.sshCommand "${SSH}"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -68,23 +73,29 @@ jobs:
           printf '%s\n' "${SIGNING_KEY}" > "${RUNNER_TEMP}/signing.pem"
           source/tools/publish.sh published "${RUNNER_TEMP}/signing.pem"
           chmod 644 published/*
-      - name: Open the pull request
+      - name: Push and tag
         working-directory: published
         env:
-          GH_TOKEN: ${{ steps.app.outputs.token }}
-          SOURCE: ${{ github.repository }}@${{ github.sha }}
+          SOURCE: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
         run: |
           set -euo pipefail
           git add -A
-          if git diff --cached --quiet; then echo "Already published."; exit 0; fi
-          TITLE="Publish the JDBC driver manifest, serial $(sed -n 's/^serial: //p' manifest.yaml)"
+          SERIAL="$(sed -n 's/^serial: //p' manifest.yaml)"
+          if git diff --cached --quiet; then
+            echo "jdbc-drivers already has serial ${SERIAL}; nothing to publish." | tee -a "${GITHUB_STEP_SUMMARY}"
+            exit 0
+          fi
+          git diff --cached --stat
+          if [ "${DRY_RUN}" = "true" ]; then
+            echo "Dry run: serial ${SERIAL} is signed and checked, and was not pushed." | tee -a "${GITHUB_STEP_SUMMARY}"
+            exit 0
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -q -b publish
-          git commit -q -m "${TITLE}" -m "Source: ${SOURCE}"
-          git push --force origin publish
-          if [ -n "$(gh pr list --repo "${TARGET}" --head publish --state open --json number --jq '.[].number')" ]; then
-            gh pr edit publish --repo "${TARGET}" --title "${TITLE}" --body "Source: ${SOURCE}"
-          else
-            gh pr create --repo "${TARGET}" --base main --head publish --title "${TITLE}" --body "Source: ${SOURCE}"
-          fi
+          git commit -q -m "Publish the JDBC driver manifest, serial ${SERIAL}" -m "Source: ${SOURCE}"
+          git tag "serial-${SERIAL}"
+          git push -q origin HEAD:main "serial-${SERIAL}"
+          echo "Published serial ${SERIAL} to https://github.com/${TARGET}/tree/serial-${SERIAL}" | tee -a "${GITHUB_STEP_SUMMARY}"
+      - name: Remove the deploy key from the runner
+        if: always()
+        run: rm -rf "${RUNNER_TEMP}/ssh"

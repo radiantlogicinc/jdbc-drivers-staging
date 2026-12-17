@@ -7,6 +7,7 @@
   add          add a driver the manifest doesn't have yet
   deprecate    mark a release as replaced: it stays safe to keep, but isn't offered any more
   withdraw     mark a release as unsafe: it is never installed again
+  restore      offer a deprecated release again, such as the one before a release that broke
 
 Every command that changes the manifest raises its serial and reads checksums, the driver class and
 the dependencies from the files themselves. Exits 1 if a check fails.
@@ -467,6 +468,12 @@ def set_status(data, driver_id, version, status):
         raise Problem("%s %s is withdrawn for good" % (driver_id, version))
     if r["status"] == status:
         raise Problem("%s %s is already %s" % (driver_id, version, status))
+    if status == "active":
+        newer = [n["version"] for n in find(data, driver_id)["releases"] if n["status"] == "active"
+                 and key(n["version"]) > key(version) and covers(n, r)]
+        if newer:
+            raise Problem("%s %s still replaces %s: withdraw it if it is unsafe, or deprecate it, then restore"
+                          % (driver_id, newer[0], version))
     was, r["status"] = r["status"], status
     line = "- **%s** %s is now %s, was %s" % (find(data, driver_id)["name"], version, status, was)
     if newest_active(find(data, driver_id)) is None:
@@ -515,7 +522,8 @@ def arguments(argv):
     c.add_argument("--license-url", help="default: the one the driver's POM names")
     c.add_argument("--vendor-license", action="store_true", help="the user must accept it before the download")
     c.add_argument("--minimum-iddm", default="9.2.0", help="default: 9.2.0, the first that downloads drivers")
-    for name, text in (("deprecate", "mark a release as replaced"), ("withdraw", "mark a release as unsafe")):
+    for name, text in (("deprecate", "mark a release as replaced"), ("withdraw", "mark a release as unsafe"),
+                       ("restore", "offer a deprecated release again")):
         c = commands.add_parser(name, help=text)
         c.add_argument("driver")
         c.add_argument("version")
@@ -548,7 +556,8 @@ def main(argv=None):
     edits = {"update": lambda data: update(data, repository, a.driver, a.version),
              "add": lambda data: add(data, repository, a),
              "deprecate": lambda data: set_status(data, a.driver, a.version, "deprecated"),
-             "withdraw": lambda data: set_status(data, a.driver, a.version, "withdrawn")}
+             "withdraw": lambda data: set_status(data, a.driver, a.version, "withdrawn"),
+             "restore": lambda data: set_status(data, a.driver, a.version, "active")}
     change(a.manifest, a.summary, edits[a.command])
     return 0
 

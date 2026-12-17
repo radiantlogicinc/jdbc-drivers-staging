@@ -1,24 +1,22 @@
 name: Change a driver
 
-# Opens the pull request for a driver change, so nobody has to edit manifest.yaml.
-# Every Monday it looks for newer releases of all drivers. By hand, from the Actions tab, it updates,
-# adds, deprecates or withdraws one driver. Nothing changes until a person merges the pull request.
+# Opens the pull request for a driver change, so nobody has to edit manifest.yaml. Run it from the
+# Actions tab: bump one driver to a version, add a driver, or deprecate, withdraw or restore a release.
+# Merging the pull request is the release: publish.yml pushes the signed manifest to jdbc-drivers.
 
 on:
-  schedule:
-    - cron: "0 6 * * 1"
   workflow_dispatch:
     inputs:
       action:
         description: "What to do."
         type: choice
-        options: [update, add, deprecate, withdraw]
+        options: [update, add, deprecate, withdraw, restore]
         default: update
       driver:
-        description: "Driver id, such as mysql. Empty with update: all drivers."
+        description: "Driver id, such as mysql."
         type: string
       version:
-        description: "Release. Empty with update or add: the newest."
+        description: "Release, such as 3.5.0. Empty with update or add: the newest on Maven Central."
         type: string
       coordinates:
         description: "Add only: groupId:artifactId on Maven Central."
@@ -64,7 +62,7 @@ jobs:
       - name: Change the manifest
         # The inputs arrive through the environment, never inside the script, so they can't run as code.
         env:
-          ACTION: ${{ inputs.action || 'update' }}
+          ACTION: ${{ inputs.action }}
           DRIVER: ${{ inputs.driver }}
           VERSION: ${{ inputs.version }}
           COORDINATES: ${{ inputs.coordinates }}
@@ -75,12 +73,10 @@ jobs:
           VENDOR_LICENSE: ${{ inputs.vendor_license }}
         run: |
           set -euo pipefail
+          if [ -z "${DRIVER}" ]; then echo "::error::Give the driver id, such as mysql."; exit 1; fi
           case "${ACTION}" in
             update)
-              if [ -z "${DRIVER}" ] && [ -n "${VERSION}" ]; then
-                echo "::error::Give the driver id that version ${VERSION} belongs to."; exit 1
-              fi
-              ARGS=(${DRIVER:+"${DRIVER}"} ${VERSION:+"${VERSION}"}) ;;
+              ARGS=("${DRIVER}" ${VERSION:+"${VERSION}"}) ;;
             add)
               ARGS=("${COORDINATES}${VERSION:+:${VERSION}}" --id "${DRIVER}" --name "${NAME}"
                     --url-pattern "${URL_PATTERN}" ${LICENSE_NAME:+--license-name "${LICENSE_NAME}"}
@@ -91,20 +87,17 @@ jobs:
           ./drivers --summary "${RUNNER_TEMP}/summary.md" "${ACTION}" "${ARGS[@]}"
           cat "${RUNNER_TEMP}/summary.md" >> "${GITHUB_STEP_SUMMARY}"
       - name: Open the pull request
-        # One branch for "update all", so each Monday refreshes the same pull request.
+        # One branch per action and driver, so running the same change again refreshes its pull request.
         env:
           GH_TOKEN: ${{ github.token }}
           BASE: ${{ github.ref_name }}
-          ACTION: ${{ inputs.action || 'update' }}
+          ACTION: ${{ inputs.action }}
           DRIVER: ${{ inputs.driver }}
         run: |
           set -euo pipefail
           if git diff --quiet -- manifest.yaml; then echo "Nothing to change."; exit 0; fi
-          BRANCH="drivers/${ACTION}-${DRIVER:-all}"
-          case "${ACTION}-${DRIVER}" in
-            update-) TITLE="Update drivers to their newest releases" ;;
-            *)       TITLE="$(tr '[:lower:]' '[:upper:]' <<< "${ACTION:0:1}")${ACTION:1} the ${DRIVER} driver" ;;
-          esac
+          BRANCH="drivers/${ACTION}-${DRIVER}"
+          TITLE="$(tr '[:lower:]' '[:upper:]' <<< "${ACTION:0:1}")${ACTION:1} the ${DRIVER} driver"
           {
             cat "${RUNNER_TEMP}/summary.md"
             echo

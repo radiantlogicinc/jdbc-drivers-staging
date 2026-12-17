@@ -1,7 +1,8 @@
 # JDBC drivers (staging)
 
 `manifest.yaml` lists the JDBC drivers that RadiantOne IDDM can download and install by itself. We change it here by
-pull request, and it is published to [jdbc-drivers](https://github.com/radiantlogicinc/jdbc-drivers).
+pull request. **Merging the pull request is the release:** the manifest is signed and pushed to
+[jdbc-drivers](https://github.com/radiantlogicinc/jdbc-drivers) and tagged `serial-N` there, with no other step.
 
 **Publishing is off** until the whole flow is proven, including the product reading the published manifest.
 
@@ -11,19 +12,23 @@ You never edit `manifest.yaml` by hand. In the **Actions** tab, run **Change a d
 
 | To | Choose | Fill in |
 | --- | --- | --- |
-| Take a newer release | `update` | The driver id, or nothing for all drivers |
+| Bump a driver | `update` | The driver id, and the version you tested (empty: the newest) |
 | Add a driver | `add` | Id, Maven coordinates, name and URL pattern |
 | Stop offering a release that is still safe | `deprecate` | Driver id and version |
 | Stop a release that is unsafe or broken | `withdraw` | Driver id and version |
+| Roll back to an earlier release | `restore` | Driver id and the earlier version |
 
-It opens a pull request with the checksums, driver class and dependencies filled in, and starts the checks. Every
-Monday it does the same by itself for all drivers with a newer release. A person always reviews and merges.
+It opens a pull request with the checksums, driver class and dependencies filled in, and starts the checks. Nothing
+picks versions by itself: a person chooses the version, reviews and merges.
+
+To roll back a release that broke, `withdraw` it (or `deprecate` it, if it is safe but unwanted), then `restore` the
+release before it. Both are ordinary pull requests, published on merge like any other.
 
 The same commands work on your machine, with Python 3.10+, Java 21+ and Maven:
 
 ```bash
 ./drivers outdated
-./drivers update mysql
+./drivers update mysql 9.7.0
 ./drivers add org.example:example-jdbc --id example --name "Example JDBC Driver" \
   --url-pattern "jdbc:example://[hostname][:port]/[dbname]"
 ./drivers check
@@ -38,8 +43,11 @@ The same commands work on your machine, with Python 3.10+, Java 21+ and Maven:
 - the driver accepts the URL pattern
 - the dependencies are the ones Maven resolves
 
-It also checks the rules below. GitHub can't block a merge on a failed check in a private repository on our plan, so
-look at the result before you merge.
+It also checks the rules below. `main` only accepts a pull request whose check passed.
+
+**Publish to jdbc-drivers** runs on every merge to `main`. It checks the manifest again, this time against the
+published one, so a release that was already published can't change or disappear. Then it signs the manifest, pushes
+it and tags it. Run it by hand from the Actions tab as a dry run to see what it would publish.
 
 ## The manifest's rules
 

@@ -118,6 +118,24 @@ def test_a_withdrawn_release_stays_withdrawn():
         drivers.set_status(manifest(release("1.0", "withdrawn")), "example", "1.0", "deprecated")
 
 
+def test_restore_brings_back_the_release_before_a_withdrawn_one():
+    data = manifest(release("2.0", "withdrawn"), release("1.0", "deprecated"))
+    drivers.set_status(data, "example", "1.0", "active")
+    assert drivers.newest_active(data["drivers"][0])["version"] == "1.0"
+    assert failures(drivers.check_rules, data) == 0
+
+
+def test_restore_is_refused_while_a_newer_active_release_replaces_it():
+    data = manifest(release("2.0"), release("1.0", "deprecated"))
+    with pytest.raises(drivers.Problem, match="2.0 still replaces 1.0"):
+        drivers.set_status(data, "example", "1.0", "active")
+
+
+def test_restore_of_a_withdrawn_release_is_refused():
+    with pytest.raises(drivers.Problem, match="withdrawn for good"):
+        drivers.set_status(manifest(release("1.0", "withdrawn")), "example", "1.0", "active")
+
+
 def test_versions_compare_by_number():
     assert drivers.key("26.10.0") > drivers.key("26.7.0") > drivers.key("9.7.0")
     assert drivers.key("4.0") == drivers.key("4.0.0")
