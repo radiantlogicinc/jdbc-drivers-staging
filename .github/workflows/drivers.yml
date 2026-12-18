@@ -1,0 +1,123 @@
+name: Change a driver
+
+# Opens the pull request for a driver change, so nobody has to edit manifest.yaml. Run it from the
+# Actions tab: bump one driver to a version, add a driver, or deprecate, withdraw or restore a release.
+# Merging the pull request is the release: publish.yml pushes the signed manifest to jdbc-drivers.
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "What to do."
+        type: choice
+        options: [update, add, deprecate, withdraw, restore]
+        default: update
+      driver:
+        description: "Driver id, such as mysql."
+        type: string
+      version:
+        description: "Release, such as 3.5.0. Empty with update or add: the newest on Maven Central."
+        type: string
+      coordinates:
+        description: "Add only: groupId:artifactId on Maven Central."
+        type: string
+      name:
+        description: "Add only: the name users see."
+        type: string
+      url_pattern:
+        description: "Add only: such as jdbc:mysql://[hostname][:port]/[dbname]"
+        type: string
+      license_name:
+        description: "Add only: empty for the license the driver's POM names."
+        type: string
+      license_url:
+        description: "Add only: empty for the license the driver's POM names."
+        type: string
+      vendor_license:
+        description: "Add only: a vendor license that the user must accept."
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write  # to start validate.yml on the pull request's branch
+
+concurrency:
+  group: change-a-driver
+  cancel-in-progress: false
+
+jobs:
+  change:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/cache@v4
+        # Downloaded JARs, which never change for a version; every one is checked against its SHA-1 again.
+        with:
+          path: ~/.cache/jdbc-drivers
+          key: jdbc-drivers-${{ hashFiles('manifest.yaml', 'source/manifest.yaml') }}
+          restore-keys: jdbc-drivers-
+      - name: Change the manifest
+        # The inputs arrive through the environment, never inside the script, so they can't run as code.
+        env:
+          ACTION: ${{ inputs.action }}
+          DRIVER: ${{ inputs.driver }}
+          VERSION: ${{ inputs.version }}
+          COORDINATES: ${{ inputs.coordinates }}
+          NAME: ${{ inputs.name }}
+          URL_PATTERN: ${{ inputs.url_pattern }}
+          LICENSE_NAME: ${{ inputs.license_name }}
+          LICENSE_URL: ${{ inputs.license_url }}
+          VENDOR_LICENSE: ${{ inputs.vendor_license }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DRIVER}" ]; then echo "::error::Give the driver id, such as mysql."; exit 1; fi
+          case "${ACTION}" in
+            update)
+              ARGS=("${DRIVER}" ${VERSION:+"${VERSION}"}) ;;
+            add)
+              ARGS=("${COORDINATES}${VERSION:+:${VERSION}}" --id "${DRIVER}" --name "${NAME}"
+                    --url-pattern "${URL_PATTERN}" ${LICENSE_NAME:+--license-name "${LICENSE_NAME}"}
+                    ${LICENSE_URL:+--license-url "${LICENSE_URL}"})
+              if [ "${VENDOR_LICENSE}" = "true" ]; then ARGS+=(--vendor-license); fi ;;
+            *) ARGS=("${DRIVER}" "${VERSION}") ;;
+          esac
+          ./drivers --summary "${RUNNER_TEMP}/summary.md" "${ACTION}" "${ARGS[@]}"
+          cat "${RUNNER_TEMP}/summary.md" >> "${GITHUB_STEP_SUMMARY}"
+      - name: Open the pull request
+        # One branch per action and driver, so running the same change again refreshes its pull request.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.ref_name }}
+          ACTION: ${{ inputs.action }}
+          DRIVER: ${{ inputs.driver }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- manifest.yaml; then echo "Nothing to change."; exit 0; fi
+          BRANCH="drivers/${ACTION}-${DRIVER}"
+          TITLE="$(tr '[:lower:]' '[:upper:]' <<< "${ACTION:0:1}")${ACTION:1} the ${DRIVER} driver"
+          {
+            cat "${RUNNER_TEMP}/summary.md"
+            echo
+            cat .github/pull_request_template.md
+          } > "${RUNNER_TEMP}/body.md"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -b "${BRANCH}"
+          git commit -q -m "${TITLE}" -- manifest.yaml
+          git push --force origin "${BRANCH}"
+          OPEN="$(gh pr list --head "${BRANCH}" --base "${BASE}" --state open --json number --jq '.[0].number // empty')"
+          if [ -n "${OPEN}" ]; then
+            gh pr edit "${OPEN}" --title "${TITLE}" --body-file "${RUNNER_TEMP}/body.md"
+          else
+            gh pr create --base "${BASE}" --head "${BRANCH}" --title "${TITLE}" --body-file "${RUNNER_TEMP}/body.md"
+          fi
+          gh workflow run validate.yml --ref "${BRANCH}" -f base="${BASE}"

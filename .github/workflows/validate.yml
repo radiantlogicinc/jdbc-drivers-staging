@@ -1,20 +1,27 @@
-name: Check the driver list
+name: Check the manifest
 
-# Runs on every pull request and on main. tools/validate.py downloads each JAR from Maven Central,
-# checks its SHA-1 and SHA-256, the driver class and the URL pattern. On a pull request it also
-# compares with the base branch: the serial must go up, and no driver may be deleted.
+# Runs ./drivers check on every pull request and on main. A pull request is compared with its base
+# branch. drivers.yml starts this workflow itself for the pull requests it opens, because GitHub holds
+# the checks of those until a person approves them. GitHub doesn't show a run started that way on the
+# pull request, so the last step reports its result there as a commit status.
 
 on:
   pull_request:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      base:
+        description: "Branch to compare with."
+        type: string
+        default: main
 
 permissions:
   contents: read
+  statuses: write
 
 jobs:
-  validate:
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,24 +34,41 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - name: Install the checker's libraries
-        run: pip install -r tools/requirements.txt
-      - name: Check YAML style
-        run: yamllint -s jdbc-drivers.yaml
-      - name: Keep downloaded JARs between runs
-        uses: actions/cache@v4
+      - uses: actions/cache@v4
+        # Downloaded JARs, which never change for a version; every one is checked against its SHA-1 again.
         with:
           path: ~/.cache/jdbc-drivers
-          key: jars-${{ hashFiles('jdbc-drivers.yaml') }}
+          key: jdbc-drivers-${{ hashFiles('manifest.yaml', 'source/manifest.yaml') }}
+          restore-keys: jdbc-drivers-
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/jdbc-drivers
+          key: jars-${{ hashFiles('manifest.yaml') }}
           restore-keys: jars-
-      - name: Check jdbc-drivers.yaml
+      - name: Install the tools
+        run: ./drivers --help > /dev/null
+      - name: Test the tools
+        run: .venv/bin/python -m pytest -q tools
+      - name: Check the YAML style
+        run: .venv/bin/yamllint -s manifest.yaml
+      - name: Check the manifest
         env:
-          BASE_REF: ${{ github.base_ref }}
+          BASE: ${{ github.base_ref || inputs.base }}
         run: |
           set -euo pipefail
-          ARGS=(jdbc-drivers.yaml --cache "$HOME/.cache/jdbc-drivers")
-          if [ -n "${BASE_REF}" ] && git cat-file -e "origin/${BASE_REF}:jdbc-drivers.yaml" 2>/dev/null; then
-            git show "origin/${BASE_REF}:jdbc-drivers.yaml" > "${RUNNER_TEMP}/previous.yaml"
-            ARGS+=(--previous "${RUNNER_TEMP}/previous.yaml")
+          ARGS=()
+          if [ -n "${BASE}" ] && git cat-file -e "origin/${BASE}:manifest.yaml" 2>/dev/null; then
+            git show "origin/${BASE}:manifest.yaml" > "${RUNNER_TEMP}/previous.yaml"
+            ARGS=(--previous "${RUNNER_TEMP}/previous.yaml")
           fi
-          python -I tools/validate.py "${ARGS[@]}"
+          ./drivers check "${ARGS[@]}"
+      # Posted as "check", the same name as this job, so the rule on main that requires "check" accepts either.
+      - name: Show the result on the pull request
+        if: always() && github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATE: ${{ job.status == 'success' && 'success' || 'failure' }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" --silent \
+            -f state="${STATE}" -f context="check" -f target_url="${RUN}"

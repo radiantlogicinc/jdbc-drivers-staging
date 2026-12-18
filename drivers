@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Runs tools/drivers.py in its own Python environment (.venv), set up on first use.
+# Needs Python 3.10+, Java 21+ and Maven on the PATH.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+venv="$here/.venv"
+if ! cmp -s "$here/tools/requirements.txt" "$venv/requirements.txt"; then
+  python3 -m venv "$venv"
+  "$venv/bin/pip" install -q --disable-pip-version-check -r "$here/tools/requirements.txt"
+  cp "$here/tools/requirements.txt" "$venv/requirements.txt"
+fi
+exec "$venv/bin/python" "$here/tools/drivers.py" "$@"

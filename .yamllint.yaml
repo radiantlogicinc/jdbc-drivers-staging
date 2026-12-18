@@ -1,4 +1,4 @@
-# Style for jdbc-drivers.yaml and the workflows: block style only, no { } or [ ] with content.
+# Style for manifest.yaml: block style only, no { } or [ ] with content.
 extends: default
 rules:
   document-start: disable
