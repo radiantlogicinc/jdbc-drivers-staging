@@ -5,7 +5,7 @@
 # checksums, the driver class and the dependencies read from the files themselves.
 
 schemaVersion: "1.0"
-serial: 4
+serial: 5
 
 drivers:
   - id: db2
@@ -55,8 +55,26 @@ drivers:
   - id: snowflake
     name: Snowflake JDBC Driver
     releases:
-      - version: "4.4.1"
+      - version: "4.4.2"
         status: active
+        minimumVersions:
+          iddm: "9.2.0"
+        incompatibleVersions:
+          iddm: []
+        driverClass: net.snowflake.client.api.driver.SnowflakeDriver
+        urlPattern: "jdbc:snowflake://[account].snowflakecomputing.com/?db=[dbname]&warehouse=[warehouse]"
+        license:
+          name: Apache License, Version 2.0
+          url: https://www.apache.org/licenses/LICENSE-2.0.txt
+          vendor: false
+        driver:
+          groupId: net.snowflake
+          artifactId: snowflake-jdbc
+          version: "4.4.2"
+          sha256: "8dcc192a7d5452f29c49a21d2f4e347ec3591fb138345ce9a00f15cafb67d2f8"
+        dependencies: []
+      - version: "4.4.1"
+        status: deprecated
         minimumVersions:
           iddm: "9.2.0"
         incompatibleVersions:
